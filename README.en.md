@@ -30,7 +30,7 @@ English is the default language. Switch instantly between **English and Korean**
 
 1. Download the Windows x64 ZIP from [Releases](https://github.com/kwon1h/anticater-vk01-studio/releases/latest) and extract it to a **permanent folder**.
 2. Connect the VK01 over USB. In the **[ANTICATER setup utility](https://anticater.com/pages/download), map the knob click to `F13` and save it to the device**. Keep your existing rotation mappings.
-3. Run `VK01Studio.exe`. Open **Audio outputs**, check at least two playback devices and arrange their cycle order. Optionally include the communications role.
+3. Run `VK01Studio.exe`. Open **Audio outputs**, arrange the cycle order for your connected playback devices. Optionally include the communications role.
 4. Click **Save changes** to apply your settings to real gestures.
 5. Enable **Start with Windows** at the bottom left if desired. VK01 Studio must also be enabled in Windows startup apps.
 
@@ -41,7 +41,7 @@ English is the default language. Switch instantly between **English and Korean**
 | Single | Play / pause |
 | Double | Next track |
 | Triple | Previous track |
-| Hold | Cycle selected audio outputs |
+| Hold | Cycle connected audio outputs |
 
 New profiles use a **320ms click window** and **600ms hold**. Existing saved timing is preserved.
 
@@ -60,7 +60,7 @@ Real press/release reports preserve hold duration, so hold fires at your configu
 
 ![Playback selection and cycle order](docs/audio-en.png)
 
-Active playback devices refresh approximately every 2 seconds. Check the outputs to include and use the arrows to arrange them. If the current Windows default is outside the selection, cycling starts at the first selected device. Disconnected devices remain in the saved order and are skipped until reconnected.
+All connected playback devices are included. Use the arrows to arrange them. New devices join at the end of the cycle. Disconnected devices are skipped.
 
 **Test cycle now changes the real Windows output even in practice mode.** Console and multimedia defaults change together; communications is optional. Applications pinned to a specific endpoint may keep using that endpoint.
 

@@ -8,15 +8,43 @@ internal sealed class OutputDevice
     public string Id { get; set; }
     public string Name { get; set; }
     public bool IsDefault { get; set; }
+
+    internal string ShortName
+    {
+        get
+        {
+            // Windows commonly formats endpoint names as "Speakers (adapter name)".
+            int start = Name.IndexOf('(');
+            if (start >= 0 && Name.EndsWith(")", StringComparison.Ordinal))
+            {
+                string adapter = Name.Substring(start + 1, Name.Length - start - 2).Trim();
+                if (adapter.Length > 0) return adapter;
+            }
+            return Name;
+        }
+    }
+}
+
+internal sealed class OutputChange
+{
+    internal string PreviousName, CurrentName;
+    internal string Label { get { return PreviousName == null ? CurrentName : PreviousName + " → " + CurrentName; } }
 }
 
 internal static class DeviceCycle
 {
-    internal static string Next(IEnumerable<string> selected, IEnumerable<string> available, string current)
+    internal static List<string> OrderConnected(IEnumerable<string> savedOrder, IEnumerable<string> available)
     {
-        var online = new HashSet<string>(available, StringComparer.OrdinalIgnoreCase);
-        var cycle = selected.Where(online.Contains).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        if (cycle.Count < 2) throw new InvalidOperationException("Select at least two connected output devices. / 연결된 출력 장치를 두 개 이상 선택해 주세요.");
+        var connected = available.ToList();
+        var online = new HashSet<string>(connected, StringComparer.OrdinalIgnoreCase);
+        return savedOrder.Where(online.Contains).Concat(connected)
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    internal static string Next(IEnumerable<string> savedOrder, IEnumerable<string> available, string current)
+    {
+        var cycle = OrderConnected(savedOrder, available);
+        if (cycle.Count < 2) throw new InvalidOperationException("Connect at least two output devices. / 출력 장치를 두 개 이상 연결해 주세요.");
         int position = cycle.FindIndex(x => string.Equals(x, current, StringComparison.OrdinalIgnoreCase));
         return cycle[(position + 1) % cycle.Count];
     }
@@ -66,12 +94,17 @@ internal static class AudioDevices
         var enumerator = (IEndpointEnumerator)new EndpointEnumerator();
         try { return DefaultId(enumerator, role); } finally { Release(enumerator); }
     }
-    internal static string Cycle(Settings settings)
+    internal static OutputChange Cycle(Settings settings)
     {
         var devices = List(); var current = devices.FirstOrDefault(x => x.IsDefault);
         string next = DeviceCycle.Next(settings.OutputDeviceIds, devices.Select(x => x.Id), current == null ? null : current.Id);
         SetDefault(next, settings.SwitchCommunications);
-        return devices.First(x => x.Id == next).Name;
+        var target = devices.First(x => string.Equals(x.Id, next, StringComparison.OrdinalIgnoreCase));
+        return new OutputChange
+        {
+            PreviousName = current == null ? null : settings.OutputName(current.Id, current.ShortName),
+            CurrentName = settings.OutputName(target.Id, target.ShortName)
+        };
     }
     internal static void SetDefault(string id, bool communications)
     {

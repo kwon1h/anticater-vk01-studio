@@ -10,7 +10,10 @@ internal static class AudioTests
         Check(DeviceCycle.Next(selected,online,"c")=="a","cycle wraps in user order");
         Check(DeviceCycle.Next(selected,online,"unselected")=="a","external default starts at first selected output");
         Check(DeviceCycle.Next(new[]{"b","a","b"},online,"b")=="a","cycle deduplicates endpoint identifiers");
-        bool rejected=false;try{DeviceCycle.Next(new[]{"a","missing"},online,"a");}catch(InvalidOperationException){rejected=true;}Check(rejected,"fewer than two available outputs does not change Windows");
+        Check(DeviceCycle.Next(new[]{"a","old-usb-id"},new[]{"a","new-usb-id"},"a")=="new-usb-id","a reconnected output with a new ID joins the cycle");
+        Check(DeviceCycle.OrderConnected(new[]{"b","offline","a"},online).SequenceEqual(new[]{"b","a","c"}),"saved order is preserved and new outputs are appended");
+        Check(DeviceCycle.Next(new string[0],online,"a")=="b","an empty saved order still cycles connected outputs");
+        bool rejected=false;try{DeviceCycle.Next(new[]{"a","missing"},new[]{"a"},"a");}catch(InvalidOperationException){rejected=true;}Check(rejected,"fewer than two available outputs does not change Windows");
         if(args.Contains("--integration")||args.Contains("--switch-roundtrip"))
         {
             var outputs=AudioDevices.List();foreach(var output in outputs)Console.WriteLine((output.IsDefault?"* ":"  ")+output.Name);

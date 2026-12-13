@@ -52,6 +52,7 @@ internal static class Program
                 string settingsPath = Path.Combine(Root, "settings.json");
                 var settings = File.Exists(settingsPath) ? Settings.Load(settingsPath) : new Settings(); settings.Normalize();
                 Ui.Lang = settings.Language;
+                OutputToast.RefreshExistingShortcuts();
                 using (var context = new Controller(settings))
                 {
                     if (Array.IndexOf(args, "--background") < 0) context.ShowSettings();
@@ -269,7 +270,10 @@ internal sealed class Controller : ApplicationContext
             if (item.Action == "None") item.Outcome = "No action";
             else if (item.Action == "SwitchOutput")
             {
-                item.Outcome = AudioDevices.Cycle(item.Settings);
+                OutputChange change = AudioDevices.Cycle(item.Settings);
+                item.Outcome = change.Label;
+                if (item.Gesture == ClickGesture.Long)
+                    OutputToast.Show(change.CurrentName, item.Settings.Language);
             }
             else
             {

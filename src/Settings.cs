@@ -13,6 +13,7 @@ internal sealed class Settings
     public bool SeparateTripleGap { get; set; }
     public string Language { get; set; }
     public List<string> OutputDeviceIds { get; set; }
+    public Dictionary<string, string> OutputDeviceAliases { get; set; }
     public bool SwitchCommunications { get; set; }
     public string DeviceMatch { get; set; }
     public string ClickInput { get; set; }
@@ -21,11 +22,30 @@ internal sealed class Settings
     public string TripleAction { get; set; }
     public string LongAction { get; set; }
 
-    public Settings Clone() { var copy = (Settings)MemberwiseClone(); copy.OutputDeviceIds = new List<string>(OutputDeviceIds ?? new List<string>()); return copy; }
+    public Settings Clone()
+    {
+        var copy = (Settings)MemberwiseClone();
+        copy.OutputDeviceIds = new List<string>(OutputDeviceIds ?? new List<string>());
+        copy.OutputDeviceAliases = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (OutputDeviceAliases != null)
+            foreach (var alias in OutputDeviceAliases) copy.OutputDeviceAliases[alias.Key] = alias.Value;
+        return copy;
+    }
+    internal string OutputName(string id, string fallback)
+    {
+        string alias;
+        return OutputDeviceAliases != null && OutputDeviceAliases.TryGetValue(id, out alias)
+            && !string.IsNullOrWhiteSpace(alias) ? alias.Trim() : fallback;
+    }
     public void Normalize()
     {
         if (Language != "ko") Language = "en";
         if (OutputDeviceIds == null) OutputDeviceIds = new List<string>();
+        var aliases = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (OutputDeviceAliases != null)
+            foreach (var alias in OutputDeviceAliases)
+                if (!string.IsNullOrWhiteSpace(alias.Value)) aliases[alias.Key] = alias.Value.Trim();
+        OutputDeviceAliases = aliases;
         OutputDeviceIds = OutputDeviceIds.Where(x => !string.IsNullOrWhiteSpace(x)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         if (string.IsNullOrWhiteSpace(DeviceMatch)) DeviceMatch = "VID_05AC&PID_022C&MI_01";
         if (string.IsNullOrEmpty(ClickInput)) ClickInput = KnobInput.Keyboard;

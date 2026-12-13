@@ -29,6 +29,7 @@ internal sealed class SettingsWindow : Window
     private readonly ImageSource brandIcon;
     private DataGrid history;
     private StackPanel audioList, cycleList;
+    private readonly Dictionary<string, TextBlock> cycleNames = new Dictionary<string, TextBlock>(StringComparer.OrdinalIgnoreCase);
     private string audioSignature = "", rowsSignature = "";
     private DateTime nextRefresh = DateTime.MinValue;
     private List<OutputDevice> devices = new List<OutputDevice>();
@@ -96,7 +97,7 @@ internal sealed class SettingsWindow : Window
         var startup = Switch(T("Start with Windows", "Windows 자동 시작"), Startup.Enabled, value => { Startup.Set(value); Build(); Message(value && Startup.BlockedByWindows ? T("Enable VK01 Studio in Windows startup apps.", "Windows 시작 앱에서 VK01 Studio를 켜주세요.") : value ? T("Autostart enabled", "자동 시작을 켰습니다") : T("Autostart disabled", "자동 시작을 껐습니다"), value && Startup.BlockedByWindows); });
         startup.Margin = new Thickness(0, 22, 0, 18); startup.FontSize = 11; sideBottom.Children.Add(startup);
         if (Startup.BlockedByWindows) { var openStartup = Button(T("Open Windows startup apps", "Windows 시작 앱 열기"), () => System.Diagnostics.Process.Start("ms-settings:startupapps"), false); openStartup.FontSize = 10; sideBottom.Children.Add(openStartup); }
-        sideBottom.Children.Add(Text("ANTICATER VK01  /  v1.2.0", 10, Muted)); Grid.SetRow(sideBottom, 2); side.Children.Add(sideBottom); root.Children.Add(side);
+        sideBottom.Children.Add(Text("ANTICATER VK01  /  v1.3.0", 10, Muted)); Grid.SetRow(sideBottom, 2); side.Children.Add(sideBottom); root.Children.Add(side);
         var main = new Grid { Margin = new Thickness(30, 24, 30, 22) };
         main.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); main.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         main.RowDefinitions.Add(new RowDefinition()); main.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -182,7 +183,7 @@ internal sealed class SettingsWindow : Window
         ActionRow(actions, ClickGesture.Double, "02", draft.DoubleAction, value => draft.DoubleAction = value);
         ActionRow(actions, ClickGesture.Triple, "03", draft.TripleAction, value => draft.TripleAction = value);
         ActionRow(actions, ClickGesture.Long, "—", draft.LongAction, value => draft.LongAction = value);
-        var hint = Text(T("Match the ANTICATER click mapping to the input mode above. Choose devices in Audio outputs.", "ANTICATER 클릭 매핑을 위 입력 방식에 맞추세요. 전환할 장치는 ‘출력 장치’에서 선택합니다."), 11, Muted); hint.Margin = new Thickness(0, 12, 0, 0); actions.Children.Add(hint);
+        var hint = Text(T("Match the ANTICATER click mapping to the input mode above. Set the cycle order in Audio outputs.", "ANTICATER 클릭 매핑을 위 입력 방식에 맞추세요. ‘출력 장치’에서 전환 순서를 정할 수 있습니다."), 11, Muted); hint.Margin = new Thickness(0, 12, 0, 0); actions.Children.Add(hint);
         var actionsCard = Card(actions, new Thickness(9, 0, 0, 0)); Grid.SetColumn(actionsCard, 1); columns.Children.Add(actionsCard); content.Children.Add(columns);
     }
     private UIElement Timing(string caption, int value, int min, int max, Action<int> change)
@@ -209,11 +210,11 @@ internal sealed class SettingsWindow : Window
         var intro = new Grid(); intro.ColumnDefinitions.Add(new ColumnDefinition()); intro.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         intro.Children.Add(Text(T("Connected playback devices are detected automatically.", "연결된 재생 장치를 자동으로 인식합니다."), 12, Muted)); var refresh = Button(T("Refresh", "새로 고침"), () => RefreshAudio(true), false); Grid.SetColumn(refresh, 1); intro.Children.Add(refresh); content.Children.Add(Card(intro, new Thickness(0, 0, 0, 18)));
         var grid = new Grid(); grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.25, GridUnitType.Star) }); grid.ColumnDefinitions.Add(new ColumnDefinition());
-        var available = Stack(); available.Children.Add(Heading(T("Available outputs", "사용 가능한 출력"))); available.Children.Add(Text(T("Check the devices to include in your cycle.", "반복 전환에 포함할 장치를 체크하세요."), 11, Muted)); audioList = Stack(); audioList.Margin = new Thickness(0, 18, 0, 0); available.Children.Add(audioList); grid.Children.Add(Card(available, new Thickness(0, 0, 9, 0)));
+        var available = Stack(); available.Children.Add(Heading(T("Available outputs", "사용 가능한 출력"))); available.Children.Add(Text(T("All connected outputs are included. Leave a nickname blank to use the device name.", "연결된 출력 장치는 모두 포함됩니다. 별명이 비어 있으면 장치 이름을 사용합니다."), 11, Muted)); audioList = Stack(); audioList.Margin = new Thickness(0, 18, 0, 0); available.Children.Add(audioList); grid.Children.Add(Card(available, new Thickness(0, 0, 9, 0)));
         var order = Stack(); order.Children.Add(Heading(T("Your cycle", "전환 순서"))); cycleList = Stack(); order.Children.Add(cycleList);
         var comms = new CheckBox { Content = T("Also switch communications output", "통신용 기본 출력도 함께 전환"), IsChecked = draft.SwitchCommunications, Margin = new Thickness(0, 18, 0, 18), FontSize = 11 }; comms.Click += delegate { draft.SwitchCommunications = comms.IsChecked == true; Changed(); }; order.Children.Add(comms);
-        order.Children.Add(Button(T("Test cycle now", "지금 전환 테스트"), () => { string target = AudioDevices.Cycle(draft); Message(T("Output changed: ", "출력 변경: ") + target, false); RefreshAudio(true); }, true));
-        var note = Text(T("This button changes the real Windows output, even in practice mode. Disconnected devices stay in your order and are skipped.", "이 버튼은 연습 모드에서도 실제 Windows 출력을 바꿉니다. 연결이 끊긴 장치는 순서를 유지하고 건너뜁니다."), 11, Muted); note.Margin = new Thickness(0, 16, 0, 0); order.Children.Add(note);
+        order.Children.Add(Button(T("Test cycle now", "지금 전환 테스트"), () => { var change = AudioDevices.Cycle(draft); Message(T("Output changed: ", "출력 변경: ") + change.Label, false); RefreshAudio(true); }, true));
+        var note = Text(T("This button changes the real Windows output, even in practice mode.", "이 버튼은 연습 모드에서도 실제 Windows 출력을 바꿉니다."), 11, Muted); note.Margin = new Thickness(0, 16, 0, 0); order.Children.Add(note);
         var orderCard = Card(order, new Thickness(9, 0, 0, 0)); Grid.SetColumn(orderCard, 1); grid.Children.Add(orderCard); content.Children.Add(grid); RefreshAudio(true);
     }
     private void RefreshAudio(bool force)
@@ -224,28 +225,68 @@ internal sealed class SettingsWindow : Window
             devices = AudioDevices.List();
             string signature = string.Join("|", devices.Select(x => x.Id + x.Name + x.IsDefault)) + string.Join("|", draft.OutputDeviceIds);
             if (!force && signature == audioSignature) return; audioSignature = signature; audioList.Children.Clear(); cycleList.Children.Clear();
+            cycleNames.Clear();
             if (devices.Count == 0) audioList.Children.Add(Text(T("No active playback devices. Connect a speaker, DAC or headset.", "연결된 재생 장치가 없습니다. 스피커·DAC·헤드셋을 연결하세요."), 12, Muted));
             foreach (var device in devices)
             {
-                var local = device; var details = Stack(); details.Children.Add(Text(device.Name, 12, Ink));
+                var local = device; var details = Stack(); details.Children.Add(Text(device.ShortName, 12, Ink));
                 if (device.IsDefault) { var current = Text(T("CURRENT OUTPUT", "현재 기본 출력"), 9, Good); current.Margin = new Thickness(0, 5, 0, 0); details.Children.Add(current); }
-                var check = new CheckBox { Content = details, IsChecked = draft.OutputDeviceIds.Contains(device.Id), Margin = new Thickness(0, 0, 0, 20) };
-                AutomationProperties.SetName(check, device.Name); check.Click += delegate { if (check.IsChecked == true) { if (!draft.OutputDeviceIds.Contains(local.Id)) draft.OutputDeviceIds.Add(local.Id); } else draft.OutputDeviceIds.Remove(local.Id); Changed(); RefreshAudio(true); }; audioList.Children.Add(check);
+                details.ToolTip = device.Name;
+                audioList.Children.Add(details);
+                var nickname = new Grid { Margin = new Thickness(0, 6, 0, 16) };
+                nickname.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                nickname.ColumnDefinitions.Add(new ColumnDefinition());
+                var label = Text(T("Nickname", "별명"), 11, Muted);
+                label.Margin = new Thickness(0, 0, 10, 0);
+                nickname.Children.Add(label);
+                var box = new TextBox { Text = draft.OutputName(device.Id, ""), MaxLength = 64, FontSize = 12 };
+                AutomationProperties.SetName(box, device.ShortName + T(" nickname", " 별명"));
+                box.TextChanged += delegate
+                {
+                    string alias = box.Text.Trim();
+                    if (alias.Length == 0) draft.OutputDeviceAliases.Remove(local.Id);
+                    else draft.OutputDeviceAliases[local.Id] = alias;
+                    UpdateDirty();
+                    TextBlock orderName;
+                    if (cycleNames.TryGetValue(local.Id, out orderName))
+                        orderName.Text = draft.OutputName(local.Id, local.ShortName);
+                };
+                Grid.SetColumn(box, 1);
+                nickname.Children.Add(box);
+                audioList.Children.Add(nickname);
             }
-            if (draft.OutputDeviceIds.Count < 2) cycleList.Children.Add(Text(T("Select at least 2 outputs to enable cycling.", "장치를 두 개 이상 선택하면 전환할 수 있습니다."), 12, Accent));
-            for (int i = 0; i < draft.OutputDeviceIds.Count; i++)
+            var order = DeviceCycle.OrderConnected(draft.OutputDeviceIds, devices.Select(device => device.Id));
+            if (order.Count < 2) cycleList.Children.Add(Text(T("Connect at least two outputs to enable cycling.", "출력 장치를 두 개 이상 연결하면 전환할 수 있습니다."), 12, Accent));
+            for (int i = 0; i < order.Count; i++)
             {
-                int index = i; string id = draft.OutputDeviceIds[i]; var device = devices.FirstOrDefault(x => x.Id == id);
+                int index = i;
+                string id = order[i];
+                var device = devices.First(x => string.Equals(x.Id, id, StringComparison.OrdinalIgnoreCase));
                 var row = new Grid { Margin = new Thickness(0, 8, 0, 8) }; row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(27) }); row.ColumnDefinitions.Add(new ColumnDefinition()); row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) }); row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
-                row.Children.Add(Text((i + 1).ToString("00"), 11, Accent)); var name = Text(device == null ? T("Disconnected device", "연결되지 않은 장치") : device.Name, 11, device == null ? Muted : Ink); name.ToolTip = id; Grid.SetColumn(name, 1); row.Children.Add(name);
-                var up = Button("↑", () => MoveDevice(index, -1), false); up.Padding = new Thickness(5); up.IsEnabled = i > 0; Grid.SetColumn(up, 2); row.Children.Add(up);
-                var down = Button("↓", () => MoveDevice(index, 1), false); down.Padding = new Thickness(5); down.IsEnabled = i < draft.OutputDeviceIds.Count - 1; Grid.SetColumn(down, 3); row.Children.Add(down); cycleList.Children.Add(row);
-                if (device == null) { var remove = Button(T("Remove disconnected device", "연결되지 않은 장치 제외"), () => { draft.OutputDeviceIds.Remove(id); Changed(); RefreshAudio(true); }, false); remove.FontSize = 10; remove.Margin = new Thickness(27, 0, 0, 10); cycleList.Children.Add(remove); }
+                row.Children.Add(Text((i + 1).ToString("00"), 11, Accent));
+                var name = Text(draft.OutputName(id, device.ShortName), 11, Ink);
+                name.ToolTip = device.Name;
+                cycleNames[id] = name;
+                Grid.SetColumn(name, 1); row.Children.Add(name);
+                var up = Button("↑", () => MoveDevice(order, index, -1), false); up.Padding = new Thickness(5); up.IsEnabled = i > 0; Grid.SetColumn(up, 2); row.Children.Add(up);
+                var down = Button("↓", () => MoveDevice(order, index, 1), false); down.Padding = new Thickness(5); down.IsEnabled = i < order.Count - 1; Grid.SetColumn(down, 3); row.Children.Add(down); cycleList.Children.Add(row);
             }
         }
         catch (Exception ex) { Message(ex.Message, true); }
     }
-    private void MoveDevice(int index, int direction) { string id = draft.OutputDeviceIds[index]; draft.OutputDeviceIds.RemoveAt(index); draft.OutputDeviceIds.Insert(index + direction, id); Changed(); RefreshAudio(true); }
+    private void MoveDevice(List<string> connectedOrder, int index, int direction)
+    {
+        var comparer = StringComparer.OrdinalIgnoreCase;
+        var saved = draft.OutputDeviceIds.Concat(connectedOrder).Distinct(comparer).ToList();
+        int from = saved.FindIndex(id => comparer.Equals(id, connectedOrder[index]));
+        int to = saved.FindIndex(id => comparer.Equals(id, connectedOrder[index + direction]));
+        string moved = saved[from];
+        saved[from] = saved[to];
+        saved[to] = moved;
+        draft.OutputDeviceIds = saved;
+        Changed();
+        RefreshAudio(true);
+    }
     private void CalibrationPage(StackPanel content)
     {
         var tools = Stack(); tools.Children.Add(Heading(T("Measure with intent", "의도를 지정해서 측정")));
